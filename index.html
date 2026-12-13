@@ -128,7 +128,6 @@ dialog::backdrop{background:#0009}
     <div class="row"><label for="layout">Layout</label><select id="layout"><option value="scroll">Scrolling page</option><option value="focus">One line at a time (projector)</option></select></div>
     <div class="row"><label for="larivaar">Larivaar (joined words)</label><input id="larivaar" type="checkbox"></div>
     <div class="row"><label for="vis">Vishraam colours</label><input id="vis" type="checkbox" checked></div>
-    <div class="row"><label for="word">Follow word by word</label><input id="word" type="checkbox" checked></div>
     <div class="row"><label for="str">Transliteration</label><input id="str" type="checkbox"></div>
     <div class="row"><label for="sen">English translation</label><input id="sen" type="checkbox"></div>
     <div class="row"><label for="off">Highlight earlier / later (<span id="offv">0.0</span> s)</label><input id="off" type="range" min="-3" max="3" step="0.1" value="0"></div>
@@ -327,10 +326,6 @@ function update(force){
     const l=lines[Math.max(0,i)];if(l){$('#now').textContent=`Ang ${l.ang} · line ${i+1} of ${lines.length}`;$('#ang').value=l.ang;if(S.ang!==l.ang){S.ang=l.ang;saveS()}}
     if('mediaSession' in navigator&&l)try{navigator.mediaSession.metadata=new MediaMetadata({title:`Ang ${l.ang}`,artist:'Sehaj Path',album:'Sri Guru Granth Sahib Ji'})}catch(e){}
   }
-  // word by word
-  if(S.word&&i>=0){const e=els[i],ws=e._w,wl=e._wl,end=T[i+1]??T.end??t+3,f=Math.min(.999,Math.max(0,(t-T[i])/Math.max(.2,end-T[i])));
-    const tot=wl.reduce((a,b)=>a+b,0);let acc=0,k=0;for(;k<wl.length;k++){acc+=wl[k];if(acc/tot>f)break}
-    if(e._k!==k){e._w[e._k]?.classList.remove('wnow');ws[k]?.classList.add('wnow');e._k=k}}
   if(cur&&au.duration){$('#seek').value=au.currentTime/au.duration*1000;$('#time').textContent=fmt(au.currentTime)+' / '+fmt(au.duration)}
   else if(!cur&&T.end){$('#seek').value=pacer.t/T.end*1000;$('#time').textContent=fmt(pacer.t)+' / '+fmt(T.end)}
 }
@@ -383,11 +378,10 @@ function applyS(){
   document.documentElement.style.setProperty('--gs',S.fs);const b=document.body.classList;
   b.toggle('lar',S.larivaar);b.toggle('vis',S.vis);b.toggle('hide-tr',!S.str);b.toggle('hide-en',!S.sen);b.toggle('focus',S.layout==='focus');
   $('#offv').textContent=(+S.off).toFixed(1);$('#reactv').textContent=(+S.react).toFixed(2);au.playbackRate=+S.rate;
-  if(!S.word)document.querySelectorAll('.wnow').forEach(x=>x.classList.remove('wnow'));
 }
 const bind=(id,k,ev='input',get=e=>e.target.type==='checkbox'?e.target.checked:e.target.value)=>{const el=$('#'+id);if(el.type==='checkbox')el.checked=!!S[k];else el.value=S[k];
   el.addEventListener(ev,e=>{S[k]=get(e);saveS();applyS();if(k==='pace'&&!cur)rebuild();update(true)})};
-bind('fs','fs');bind('layout','layout','change');bind('larivaar','larivaar','change');bind('vis','vis','change');bind('word','word','change');bind('str','str','change');bind('sen','sen','change');bind('off','off');bind('react','react');bind('rate','rate','change');bind('pace','pace','change');
+bind('fs','fs');bind('layout','layout','change');bind('larivaar','larivaar','change');bind('vis','vis','change');bind('str','str','change');bind('sen','sen','change');bind('off','off');bind('react','react');bind('rate','rate','change');bind('pace','pace','change');
 
 // big screen: fullscreen + auto-hiding controls
 let idleT;const poke=()=>{document.body.classList.remove('idle');clearTimeout(idleT);if(document.body.classList.contains('display'))idleT=setTimeout(()=>document.body.classList.add('idle'),3000)};
