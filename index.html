@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="pa">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sehaj Path player</title>
+<meta name="claude:search" content="A Sehaj Path reader for Sri Guru Granth Sahib Ji that plays a recorded path and highlights each line of Gurbani in step with the voice, scrolling by itself. Add MP3 recordings for any range of Angs, let it align the text to the voice, then correct it by tapping. Big dark screen display with large Gurmukhi, larivaar, vishraam colours, transliteration and English, like a gurdwara projector screen.">
+<meta name="theme-color" content="#0f0d0b">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Gurmukhi:wght@400;600&family=Hanken+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fffaf0,#0f0d0b);--ink:light-dark(#1b1712,#f3ead8);--dim:light-dark(#8b8070,#7d7364);
+--panel:light-dark(#f4ead6,#1c1814);--line:light-dark(#e2d5bb,#2e2720);
+--k:light-dark(#b44d00,#ffb020);--band:light-dark(#ffe3b0,#2b2010);--blue:light-dark(#243a8a,#8ea6ff);
+--v1:light-dark(#0f7a4a,#5fd39a);--v2:light-dark(#b0123a,#ff7a93);--gs:1}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer}
+button:hover{border-color:var(--k)}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--k);outline-offset:2px}
+button.on{background:var(--k);color:var(--bg);border-color:var(--k)}
+button.big{min-width:56px;font-size:20px}
+input,select{background:var(--bg);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 10px;font-size:16px}
+header,footer{position:sticky;z-index:5;background:var(--bg);display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px max(16px,calc(50% - 620px))}
+header{top:0;border-bottom:1px solid var(--line)}footer{bottom:0;border-top:1px solid var(--line)}
+.brand{font:600 24px/1 "Noto Serif Gurmukhi",serif;color:var(--k);margin-inline-end:auto}
+.angnav{display:flex;gap:6px;align-items:center}.angnav input{width:84px;text-align:center}
+#now{font-size:14px;color:var(--dim);flex:1 1 160px}
+#seek{flex:1 1 220px;accent-color:var(--k);min-height:44px;padding:0;border:0;background:none}
+#time{font-variant-numeric:tabular-nums;font-size:14px;color:var(--dim);min-width:92px}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40vh}
+.anghead{margin:40px 0 12px;font-size:14px;color:var(--dim);border-top:1px solid var(--line);padding-top:10px}
+.anghead:first-child{margin-top:0}
+.ln{margin:0 0 .5em;padding:.25em .5em;border-radius:12px;cursor:pointer;transition:background .25s,color .25s,opacity .25s;opacity:.62}
+.ln.past{opacity:.45}.ln.cur{opacity:1;background:var(--band)}
+.g{font-family:"Noto Serif Gurmukhi",serif;font-size:calc(30px*var(--gs));line-height:1.6;display:block}
+.ln.cur .g{color:var(--k)}
+.ln.t1 .g,.ln.t2 .g{text-align:center;font-weight:600}
+.ln.t3 .g{font-weight:600}
+.w.wnow{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:.25em}
+.vis .w.v1{color:var(--v1)}.vis .w.v2{color:var(--v2)}.vis .ln.cur .w.v1,.vis .ln.cur .w.v2{filter:brightness(1.1)}
+.lar .g .sp{display:none}
+.tr,.en{display:block;font-size:calc(17px*var(--gs));color:var(--dim)}.tr{font-style:italic}
+.hide-tr .tr,.hide-en .en{display:none}
+.ln.anchor{box-shadow:inset 4px 0 0 var(--blue)}
+.fixing .ln{outline:1px dashed var(--line)}
+/* focus layout: only current and next */
+.focus main{display:grid;align-content:center;gap:4vh;min-height:calc(100vh - 140px);padding-bottom:0}
+.focus .ln,.focus .anghead{display:none}
+.focus .ln.cur,.focus .ln.next{display:block;width:100%;text-align:center}
+.focus .ln.cur .g{font-size:calc(52px*var(--gs))}.focus .ln.next{opacity:.4}
+.focus .ln.cur{background:none}
+/* display mode */
+.display header,.display footer{transition:opacity .4s}.display.idle header,.display.idle footer{opacity:0;pointer-events:none}
+.display.idle{cursor:none}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink);width:min(760px,calc(100vw - 24px));max-height:calc(100vh - 40px);padding:0}
+dialog::backdrop{background:#0009}
+.dh{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg)}
+.dh h2{margin:0;font-size:20px}.db{padding:16px 18px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.row label{flex:1 1 180px}
+.trk{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:10px 0;background:var(--panel)}
+.trk.playing{border-color:var(--k)}
+.trk b{display:block;overflow-wrap:anywhere}.trk .row input[type=number]{width:90px}
+.note{font-size:14px;color:var(--dim)}
+.empty{max-width:640px;margin:8vh auto;text-align:center}
+.empty h1{font:600 clamp(32px,6vw,52px)/1.05 "Noto Serif Gurmukhi",serif;color:var(--k);margin:0 0 12px}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:20;max-width:90vw}
+#markbtn{display:none}.teach #markbtn{display:inline-block}
+.sr{position:absolute;left:-9999px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+@media(max-width:600px){.g{font-size:calc(24px*var(--gs))}.brand{font-size:20px}#time{min-width:0}}
+</style>
+</head>
+<body class="vis">
+<header>
+  <span class="brand">ਸਹਿਜ ਪਾਠ</span>
+  <div class="angnav">
+    <button id="prev" aria-label="Previous Ang">‹</button>
+    <label class="sr" for="ang">Ang</label><input id="ang" type="number" min="1" max="1430" value="1" inputmode="numeric">
+    <button id="next" aria-label="Next Ang">›</button>
+  </div>
+  <button id="libbtn">Audio</button>
+  <button id="setbtn">Settings</button>
+  <button id="dispbtn">Big screen</button>
+</header>
+<main id="reader"><p class="note">Loading Gurbani…</p></main>
+<footer>
+  <button id="play" class="big" aria-label="Play">▶</button>
+  <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position">
+  <span id="time">0:00</span>
+  <button id="fixbtn" title="Tap a line to say: this line is being read right now">Fix sync</button>
+  <button id="teachbtn" title="Tap along with the reader to record exact timing">Tap-along</button>
+  <button id="markbtn" class="on">Next line ⏎</button>
+  <span id="now"></span>
+</footer>
+<audio id="au" preload="auto"></audio>
+
+<dialog id="lib">
+  <div class="dh"><h2>Audio recordings</h2><button data-close>Close</button></div>
+  <div class="db">
+    <div id="builtin" class="trk">
+      <b>Complete Sehaj Path — Bhai Sarvan Singh</b>
+      <div class="note">68 parts streamed from SikhNet (media.sikhnet.com). Timing for every line is worked out in advance.</div>
+      <div class="row"><label for="bon">Use this recording</label><input id="bon" type="checkbox"></div>
+      <div class="row"><label class="sr" for="bpart">Part</label><select id="bpart" style="flex:1 1 260px"></select><button id="bplay">Play part</button><button id="bclear">Clear fixes</button></div>
+    </div>
+    <h3>Your own recordings</h3>
+    <p class="note">Add the MP3 files of a Sehaj Path recording, one file per Ang or per group of Angs. The Ang range is read from the file name (for example “Ang 0001-0024.mp3”); fix it below if it is wrong. Files stay on this device.</p>
+    <div class="row"><label class="sr" for="files">MP3 files</label><input id="files" type="file" accept="audio/*,.mp3" multiple></div>
+    <details><summary>Add from a web link</summary>
+      <div class="row"><input id="url" placeholder="https://…/ang-0001.mp3" style="flex:1 1 300px"><input id="us" type="number" min="1" max="1430" placeholder="From Ang" style="width:110px"><input id="ue" type="number" min="1" max="1430" placeholder="To Ang" style="width:110px"><button id="addurl">Add</button></div>
+      <p class="note">For a whole series of files named by Ang, write the link with {ang} or {ang4} (zero-padded to 4 digits) and give the Ang range; one track is added for each Ang. Some websites do not allow their files to be played from another site — then download the MP3s and add them as files.</p>
+    </details>
+    <div id="tracks"></div>
+  </div>
+</dialog>
+
+<dialog id="set">
+  <div class="dh"><h2>Settings</h2><button data-close>Close</button></div>
+  <div class="db">
+    <div class="row"><label for="fs">Text size</label><input id="fs" type="range" min="0.6" max="2.6" step="0.05" value="1"></div>
+    <div class="row"><label for="layout">Layout</label><select id="layout"><option value="scroll">Scrolling page</option><option value="focus">One line at a time (projector)</option></select></div>
+    <div class="row"><label for="larivaar">Larivaar (joined words)</label><input id="larivaar" type="checkbox"></div>
+    <div class="row"><label for="vis">Vishraam colours</label><input id="vis" type="checkbox" checked></div>
+    <div class="row"><label for="word">Follow word by word</label><input id="word" type="checkbox" checked></div>
+    <div class="row"><label for="str">Transliteration</label><input id="str" type="checkbox"></div>
+    <div class="row"><label for="sen">English translation</label><input id="sen" type="checkbox"></div>
+    <div class="row"><label for="off">Highlight earlier / later (<span id="offv">0.0</span> s)</label><input id="off" type="range" min="-3" max="3" step="0.1" value="0"></div>
+    <div class="row"><label for="react">Tap-along reaction time (<span id="reactv">0.25</span> s)</label><input id="react" type="range" min="0" max="0.8" step="0.05" value="0.25"></div>
+    <div class="row"><label for="rate">Playback speed</label><select id="rate"><option>0.75</option><option>0.9</option><option selected>1</option><option>1.1</option><option>1.25</option><option>1.5</option></select></div>
+    <div class="row"><label for="pace">Reading pace with no audio (syllables a second)</label><input id="pace" type="number" min="1" max="12" step="0.5" value="4" style="width:90px"></div>
+    <p class="note">Keys: Space play/pause · ← → 5 s · ↑ ↓ previous/next line · Enter mark next line in Tap-along · F big screen.</p>
+    <p class="note">Gurbani text, transliteration and English (Dr. Sant Singh Khalsa) from the Shabad OS database, GPL-3.0.</p>
+  </div>
+</dialog>
+
+<script>
+{
+const $=s=>document.querySelector(s), au=$('#au'), R=$('#reader');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=t=>{t=Math.max(0,t|0);const h=t/3600|0,m=(t%3600)/60|0,s=t%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0')};
+const toast=m=>{const d=document.createElement('div');d.className='toast';d.textContent=m;document.body.append(d);setTimeout(()=>d.remove(),3500)};
+const LS={get(k,d){try{const v=localStorage.getItem('sp.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('sp.'+k,JSON.stringify(v))}catch(e){}}};
+
+/* ---------- Gurbani data ---------- */
+const chunks={};
+async function chunk(n){if(!chunks[n])chunks[n]=fetch(`data/${String(n).padStart(3,'0')}.json`).then(r=>{if(!r.ok)throw Error(r.status);return r.json()});return chunks[n]}
+async function ang(a){return (await chunk((a-1)/10|0))[a]||[]}
+// row: [gurmukhi, translit, english, type, syllables, sourceLine]
+
+/* ---------- storage (IndexedDB) ---------- */
+let idb=null;
+const idbOpen=()=>new Promise(res=>{try{const q=indexedDB.open('sehajpath',1);q.onupgradeneeded=()=>q.result.createObjectStore('tracks',{keyPath:'id'});q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)}catch(e){res(null)}});
+const tx=(mode,fn)=>new Promise(res=>{if(!idb)return res(null);try{const t=idb.transaction('tracks',mode),s=t.objectStore('tracks'),r=fn(s);t.oncomplete=()=>res(r&&r.result);t.onerror=()=>res(null)}catch(e){res(null)}});
+const saveT=tr=>{if(tr.builtin){LS.set('anc.'+tr.id,tr.anchors||{});return Promise.resolve()}const {_url,...o}=tr;return tx('readwrite',s=>s.put(o))};
+let saveTimer;const saveSoon=tr=>{clearTimeout(saveTimer);saveTimer=setTimeout(()=>saveT(tr),800)};
+
+/* ---------- state ---------- */
+let tracks=[], builtin=[], cur=null;            // cur: active track
+let lines=[], els=[], T=[];         // lines in view, their elements, start times
+let view={start:1,end:1};
+let curIdx=-1, playing=false;
+let pacer={on:false,t:0,last:0};    // no-audio auto scroll clock
+const S=Object.assign({fs:1,layout:'scroll',larivaar:false,vis:true,word:true,str:false,sen:false,off:0,react:0.25,rate:1,pace:4,ang:1,track:null,builtin:true},LS.get('settings',{}));
+const saveS=()=>LS.set('settings',S);
+
+/* ---------- rendering ---------- */
+function wordsHTML(g){
+  return g.split(' ').map((w,i)=>{let c='w';if(w.endsWith(';')){c+=' v2';w=w.slice(0,-1)}else if(w.endsWith('.')||w.endsWith(',')){c+=' v1';w=w.slice(0,-1)}
+    return (i?'<span class="sp"> </span>':'')+`<span class="${c}">${esc(w)}</span>`}).join('');
+}
+const letters=w=>(w.match(/[ਅ-ਹਖ਼-ਫ਼ੲ-ੴ]/g)||[]).length||1;
+async function renderRange(a0,a1,from=0,to=null){
+  view={start:a0,end:a1};lines=[];let h='';
+  for(let a=a0;a<=a1;a++){const all=await ang(a),f=a===a0?from:0,e=a===a1&&to!=null?to:all.length,rows=all.slice(f,e);
+    h+=`<div class="anghead">ਅੰਗ ${a} · Ang ${a}${f?' (continued)':''}${e<all.length?' (continues in the next part)':''}</div>`;
+    for(const r of rows){const i=lines.length;lines.push({ang:a,g:r[0],w:r[4]+(/॥\s*$/.test(r[0])?2:0.6),t:r[3]});
+      h+=`<p class="ln t${r[3]}" data-i="${i}"><span class="g">${wordsHTML(r[0])}</span><span class="tr">${esc(r[1])}</span><span class="en">${esc(r[2])}</span></p>`}}
+  R.innerHTML=h;els=[...R.querySelectorAll('.ln')];
+  els.forEach(e=>{const ws=[...e.querySelectorAll('.w')];e._w=ws;e._wl=ws.map(x=>letters(x.textContent))});
+  curIdx=-1;$('#ang').value=a0;
+}
+
+/* ---------- timing / alignment ---------- */
+// Align lines i0..i1-1 into [t0,t1]. Uses detected pauses when available.
+function alignSeg(out,i0,i1,t0,t1,pauses){
+  const n=i1-i0;if(n<=0)return;const w=lines.slice(i0,i1).map(l=>l.w),W=w.reduce((a,b)=>a+b,0),r=(t1-t0)/W;
+  const prop=()=>{let c=t0;for(let k=0;k<n;k++){out[i0+k]=c;c+=w[k]*r}};
+  if(n===1||!pauses||!pauses.length||t1<=t0)return prop();
+  const C=[];for(let j=0;j<pauses.length;j+=2){const t=pauses[j]-0.06,d=pauses[j+1];if(t>t0+0.3&&t<t1-0.3)C.push({t,s:Math.min(d,1.2)})}
+  if(C.length<n-1)return prop();
+  const E=[];let c=t0;for(let k=0;k<n-1;k++){c+=w[k]*r;E.push(c)}
+  const win=Math.max(8,0.2*(t1-t0));
+  const rng=E.map(e=>{let lo=0;while(lo<C.length&&C[lo].t<e-win)lo++;let hi=lo;while(hi<C.length&&C[hi].t<=e+win)hi++;return[lo,hi]});
+  const seg=(d,wk)=>{const ex=r*wk,z=(d-ex)/(0.3*ex+0.5);return z*z};
+  const B=1.6;let prev=null,back=[];
+  for(let k=0;k<n-1;k++){const [lo,hi]=rng[k],cost=new Float64Array(hi-lo).fill(Infinity),bp=new Int32Array(hi-lo).fill(-1);
+    for(let j=lo;j<hi;j++){const cj=C[j];
+      if(k===0){cost[j-lo]=seg(cj.t-t0,w[0])-B*cj.s;continue}
+      const [plo,phi]=rng[k-1],ex=r*w[k],mn=0.3*ex-0.3,mx=2.6*ex+1.5;let best=Infinity,bj=-1;
+      for(let p=Math.min(phi,j)-1;p>=plo;p--){const d=cj.t-C[p].t;if(d<mn)continue;if(d>mx)break;const pc=prev[p-plo];if(pc===Infinity)continue;const v=pc+seg(d,w[k]);if(v<best){best=v;bj=p}}
+      if(bj>=0){cost[j-lo]=best-B*cj.s;bp[j-lo]=bj}}
+    back.push({lo,bp});prev=cost}
+  const [lo,hi]=rng[n-2];let best=Infinity,bj=-1;
+  for(let j=lo;j<hi;j++){const pc=prev[j-lo];if(pc===Infinity)continue;const v=pc+seg(t1-C[j].t,w[n-1]);if(v<best){best=v;bj=j}}
+  if(bj<0)return prop();
+  out[i0]=t0;for(let k=n-2;k>=0;k--){out[i0+k+1]=C[bj].t;bj=back[k].bp[bj-back[k].lo]}
+}
+function rebuild(){
+  els.forEach((e,i)=>e.classList.toggle('anchor',!!(cur&&cur.anchors&&cur.anchors[i]!=null)));
+  if(cur&&cur.t0&&cur.t0.length===lines.length&&!Object.keys(cur.anchors||{}).length){T=cur.t0.slice();T.end=cur.speech?cur.speech[1]:cur.dur;return}
+  if(!cur){const sec=lines.map(l=>l.w/(+S.pace||4));T=[];let c=0;sec.forEach((s,i)=>{T[i]=c;c+=s});T.end=c;return}
+  const dur=cur.dur||au.duration;if(!dur||!isFinite(dur)){T=[];return}
+  const N=lines.length,A={...(cur.auto||{}),...(cur.anchors||{})};
+  const s0=cur.speech?cur.speech[0]:0,s1=cur.speech?cur.speech[1]:dur;
+  const fixed=[[0,A[0]??s0],...Object.keys(A).map(Number).filter(i=>i>0&&i<N).sort((a,b)=>a-b).map(i=>[i,A[i]]),[N,s1]];
+  T=new Array(N).fill(0);
+  for(let k=0;k<fixed.length-1;k++){const [ia,ta]=fixed[k],[ib,tb]=fixed[k+1];alignSeg(T,ia,ib,ta,Math.max(tb,ta+0.5),cur.pauses)}
+  T.end=s1;
+  els.forEach((e,i)=>e.classList.toggle('anchor',A[i]!=null));
+}
+
+/* ---------- pause detection ---------- */
+async function analyze(tr){
+  try{
+    let buf;if(tr.blob)buf=await tr.blob.arrayBuffer();else{const r=await fetch(tr.url);if(!r.ok)throw 0;buf=await r.arrayBuffer()}
+    const ctx=new OfflineAudioContext(1,8000,8000),ab=await ctx.decodeAudioData(buf),x=ab.getChannelData(0),sr=ab.sampleRate,F=Math.round(sr*0.02),n=x.length/F|0;
+    const db=new Float32Array(n);
+    for(let f=0;f<n;f++){let s=0;for(let i=f*F,e=i+F;i<e;i++)s+=x[i]*x[i];db[f]=10*Math.log10(s/F+1e-10)}
+    const sm=db.map((v,i)=>(db[i-1]??v)/4+v/2+(db[i+1]??v)/4),srt=Float32Array.from(sm).sort(),q=p=>srt[Math.floor(p*(srt.length-1))];
+    const thr=q(.1)+0.35*(q(.6)-q(.1));
+    const P=[];let run=0,first=-1,last=-1;
+    for(let f=0;f<n;f++){if(sm[f]<thr){run++}else{if(first<0)first=f;last=f;if(run>=6&&first>=0)P.push(+(f*0.02).toFixed(2),+(run*0.02).toFixed(2));run=0}}
+    tr.pauses=P;tr.speech=[Math.max(0,first*0.02-0.15),Math.min(ab.duration,last*0.02+0.3)];tr.dur=ab.duration;
+    return true;
+  }catch(e){return false}
+}
+
+/* ---------- tracks ---------- */
+function guessRange(name){
+  name=name.replace(/\.\w{2,4}$/,'');
+  const m=name.match(/ang\D{0,3}(\d{1,4})(?:\D{1,4}(\d{1,4}))?/i);
+  if(m){const a=+m[1],b=m[2]?+m[2]:a;if(a>=1&&b<=1430&&b>=a)return[a,b]}
+  const ns=(name.match(/\d{1,4}/g)||[]).map(Number).filter(v=>v>=1&&v<=1430);
+  if(ns.length>=2&&ns.at(-1)>ns.at(-2))return[ns.at(-2),ns.at(-1)];
+  return ns.length?[ns.at(-1),ns.at(-1)]:[1,1];
+}
+const srcOf=tr=>tr.blob?(tr._url||(tr._url=URL.createObjectURL(tr.blob))):tr.url;
+function newTrack(o){const [s,e]=o.range||guessRange(o.name);return{id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:o.name,blob:o.blob||null,url:o.url||null,startAng:s,endAng:e,anchors:{},added:Date.now()}}
+const sortT=()=>tracks.sort((a,b)=>a.startAng-b.startAng||a.added-b.added);
+function drawBuiltin(){
+  const b=$('#builtin');if(!builtin.length){b.hidden=true;return}
+  $('#bon').checked=!!S.builtin;
+  $('#bpart').innerHTML=builtin.map((t,i)=>`<option value="${i}"${cur===t?' selected':''}>Part ${i+1} · Ang ${t.startAng}–${t.endAng} · ${fmt(t.dur||0)}</option>`).join('');
+}
+function drawTracks(){
+  drawBuiltin();
+  const box=$('#tracks');
+  if(!tracks.length){box.innerHTML='<p class="note">No recordings added yet.</p>';return}
+  box.innerHTML=tracks.map(t=>`<div class="trk${cur&&cur.id===t.id?' playing':''}" data-id="${esc(t.id)}">
+    <b>${esc(t.name)}</b>
+    <div class="row"><span>Ang</span><input type="number" min="1" max="1430" value="${t.startAng}" data-k="startAng" aria-label="From Ang"><span>to</span><input type="number" min="1" max="1430" value="${t.endAng}" data-k="endAng" aria-label="To Ang"></div>
+    <div class="note">${t.pauses?'Voice analysed · ':'Not analysed yet · '}${Object.keys(t.anchors||{}).length} hand-fixed lines${t.dur?' · '+fmt(t.dur):''}</div>
+    <div class="row"><button data-a="play">Play</button><button data-a="analyse">Analyse voice</button><button data-a="clear">Clear fixes</button><button data-a="copy">Copy timing</button><button data-a="paste">Paste timing</button><button data-a="del">Remove</button></div></div>`).join('');
+}
+async function addFiles(fl){
+  for(const f of fl){const t=newTrack({name:f.name,blob:f});tracks.push(t);await saveT(t)}
+  sortT();drawTracks();toast(fl.length+' recording(s) added');
+}
+async function useTrack(t,autoplay){
+  cur=t;S.track=t.id;saveS();pacer.on=false;
+  if(t.builtin&&!t.synced){try{const o=await (await fetch(t.sync)).json();Object.assign(t,{dur:o.dur,speech:o.speech,pauses:o.pauses,t0:o.t,auto:o.auto||{}});t.synced=1}catch(e){}}
+  await renderRange(t.startAng,Math.max(t.startAng,t.endAng),t.from||0,t.to??null);
+  au.src=srcOf(t);au.playbackRate=+S.rate;
+  if(!t.pauses&&t.blob){toast('Listening to the recording to find the pauses…');analyze(t).then(ok=>{if(ok){saveT(t);if(cur===t){rebuild();drawTracks()}}})}
+  await new Promise(r=>{if(au.readyState>=1)r();else{au.onloadedmetadata=r;au.onerror=r}});
+  if(au.error){blocked();return}
+  t.dur=t.dur||au.duration;rebuild();drawTracks();
+  if(autoplay)play();else update(true);
+}
+function trackFor(a){return tracks.find(t=>a>=t.startAng&&a<=t.endAng)||(S.builtin?builtin.find(t=>a>=t.startAng&&a<=t.endAng):null)}
+function blocked(){const m=cur&&cur.builtin?'The recording could not be streamed. Inside Claude’s preview, audio from other websites is blocked — open this app from its own web address. Otherwise check the internet connection.':'This recording could not be loaded here. Download the MP3 and add it as a file.';
+  let d=$('#blk');if(!d){d=document.createElement('div');d.id='blk';d.className='empty';R.prepend(d)}d.innerHTML='<p></p>';d.firstChild.textContent=m;toast(m)}
+
+/* ---------- view by Ang ---------- */
+async function gotoAng(a){
+  a=Math.min(1430,Math.max(1,a|0));S.ang=a;saveS();
+  const t=trackFor(a);
+  if(t){if(cur!==t)await useTrack(t,playing);const i=lines.findIndex(l=>l.ang===a);if(i>=0&&T.length){au.currentTime=T[i]-+S.off+0.01;update(true)}else els[i]?.scrollIntoView({block:'start'});return}
+  pause();cur=null;au.removeAttribute('src');au.load();
+  await renderRange(a,a);pacer.t=0;rebuild();update(true);window.scrollTo(0,0);
+}
+
+/* ---------- clock & playback ---------- */
+const now=()=>cur?au.currentTime+(+S.off):pacer.t;
+function play(){
+  if(cur){au.play().then(()=>{playing=true;wake()}).catch(()=>toast('Tap play to start the audio'))}
+  else{pacer.on=true;pacer.last=performance.now();playing=true;wake()}
+  $('#play').textContent='❚❚';$('#play').setAttribute('aria-label','Pause');
+}
+function pause(){au.pause();pacer.on=false;playing=false;$('#play').textContent='▶';$('#play').setAttribute('aria-label','Play')}
+let lock=null;async function wake(){try{lock=await navigator.wakeLock?.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(playing&&document.visibilityState==='visible')wake()});
+au.addEventListener('ended',async()=>{
+  const L=cur.builtin?builtin:tracks,nx=L[L.indexOf(cur)+1];
+  if(nx){await useTrack(nx,true)}else{pause();toast('End of the added recordings')}
+});
+au.addEventListener('pause',()=>{if(cur&&!au.ended){playing=false;$('#play').textContent='▶'}});
+
+function idxAt(t){let lo=0,hi=T.length-1,r=-1;while(lo<=hi){const m=(lo+hi)>>1;if(T[m]<=t){r=m;lo=m+1}else hi=m-1}return r}
+function update(force){
+  if(!T.length)return;
+  const t=now(),i=Math.max(0,idxAt(t));
+  if(i!==curIdx||force){
+    const pe=els[curIdx];if(pe){pe.classList.remove('cur');pe._w[pe._k]?.classList.remove('wnow');pe._k=-1}els[curIdx+1]?.classList.remove('next');
+    for(let k=Math.min(curIdx,i);k<=Math.max(curIdx,i);k++)els[k]?.classList.toggle('past',k<i);
+    if(force)els.forEach((e,k)=>e.classList.toggle('past',k<i));
+    curIdx=i;const e=els[Math.max(0,i)];
+    if(i>=0){e.classList.add('cur');els[i+1]?.classList.add('next')}
+    if(S.layout==='scroll'&&e)e.scrollIntoView({block:'center',behavior:force?'auto':'smooth'});
+    const l=lines[Math.max(0,i)];if(l){$('#now').textContent=`Ang ${l.ang} · line ${i+1} of ${lines.length}`;$('#ang').value=l.ang;if(S.ang!==l.ang){S.ang=l.ang;saveS()}}
+    if('mediaSession' in navigator&&l)try{navigator.mediaSession.metadata=new MediaMetadata({title:`Ang ${l.ang}`,artist:'Sehaj Path',album:'Sri Guru Granth Sahib Ji'})}catch(e){}
+  }
+  // word by word
+  if(S.word&&i>=0){const e=els[i],ws=e._w,wl=e._wl,end=T[i+1]??T.end??t+3,f=Math.min(.999,Math.max(0,(t-T[i])/Math.max(.2,end-T[i])));
+    const tot=wl.reduce((a,b)=>a+b,0);let acc=0,k=0;for(;k<wl.length;k++){acc+=wl[k];if(acc/tot>f)break}
+    if(e._k!==k){e._w[e._k]?.classList.remove('wnow');ws[k]?.classList.add('wnow');e._k=k}}
+  if(cur&&au.duration){$('#seek').value=au.currentTime/au.duration*1000;$('#time').textContent=fmt(au.currentTime)+' / '+fmt(au.duration)}
+  else if(!cur&&T.end){$('#seek').value=pacer.t/T.end*1000;$('#time').textContent=fmt(pacer.t)+' / '+fmt(T.end)}
+}
+function loop(ts){
+  if(pacer.on){pacer.t+=(ts-pacer.last)/1000;pacer.last=ts;if(T.end&&pacer.t>=T.end){pacer.on=false;gotoAng(view.end+1).then(play)}}
+  if(playing||pacer.on)update();
+  requestAnimationFrame(loop);
+}
+
+/* ---------- sync correction ---------- */
+let mode=null,undo=[];
+function setMode(m){mode=mode===m?null:m;document.body.classList.toggle('fixing',mode==='fix');document.body.classList.toggle('teach',mode==='teach');$('#fixbtn').classList.toggle('on',mode==='fix');$('#teachbtn').classList.toggle('on',mode==='teach');
+  if(mode==='fix')toast('While it plays, tap the line that is being read right now');
+  if(mode==='teach')toast('Press “Next line” (or Enter) each time the reader starts a new line')}
+function anchor(i,t){if(!cur)return toast('Add a recording first');cur.anchors=cur.anchors||{};undo.push([i,cur.anchors[i]]);cur.anchors[i]=+t.toFixed(2);rebuild();saveSoon(cur);update(true)}
+function mark(){if(!cur||!T.length)return;const i=Math.min(lines.length-1,Math.max(0,curIdx+1));anchor(i,au.currentTime-+S.react)}
+
+/* ---------- events ---------- */
+$('#play').onclick=()=>playing?pause():play();
+$('#prev').onclick=()=>gotoAng(+$('#ang').value-1);$('#next').onclick=()=>gotoAng(+$('#ang').value+1);
+$('#ang').onchange=e=>gotoAng(+e.target.value);
+$('#seek').oninput=e=>{const f=e.target.value/1000;if(cur&&au.duration)au.currentTime=f*au.duration;else if(T.end)pacer.t=f*T.end;update(true)};
+$('#fixbtn').onclick=()=>setMode('fix');$('#teachbtn').onclick=()=>setMode('teach');$('#markbtn').onclick=mark;
+R.addEventListener('click',e=>{const p=e.target.closest('.ln');if(!p)return;const i=+p.dataset.i;
+  if(mode==='fix'&&cur)return anchor(i,au.currentTime-0.3);
+  if(T.length){if(cur)au.currentTime=Math.max(0,T[i]-+S.off+0.01);else pacer.t=T[i];update(true)}});
+$('#libbtn').onclick=()=>{drawTracks();$('#lib').showModal()};
+$('#bon').onchange=e=>{S.builtin=e.target.checked;saveS()};
+$('#bplay').onclick=()=>{const t=builtin[+$('#bpart').value];if(t){$('#lib').close();useTrack(t,true)}};
+$('#bclear').onclick=()=>{const t=builtin[+$('#bpart').value];if(t){t.anchors={};saveT(t);if(cur===t){rebuild();update(true)}toast('Hand fixes cleared for this part')}};$('#setbtn').onclick=()=>$('#set').showModal();
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+$('#files').onchange=e=>{addFiles([...e.target.files]);e.target.value=''};
+$('#addurl').onclick=async()=>{const u=$('#url').value.trim();if(!/^https?:\/\//.test(u))return toast('Enter a link starting with https://');
+  const s=+$('#us').value||null,en=+$('#ue').value||s;
+  if(/\{ang4?\}/.test(u)){if(!s)return toast('Give the Ang range for the series');for(let a=s;a<=en;a++){const t=newTrack({name:`Ang ${a}`,url:u.replace('{ang4}',String(a).padStart(4,'0')).replace('{ang}',a),range:[a,a]});tracks.push(t);await saveT(t)}}
+  else{const t=newTrack({name:decodeURIComponent(u.split('/').pop()||u),url:u,range:s?[s,en]:null});tracks.push(t);await saveT(t)}
+  sortT();drawTracks();$('#url').value=''};
+$('#tracks').addEventListener('change',async e=>{const k=e.target.dataset.k;if(!k)return;const t=tracks.find(x=>x.id===e.target.closest('.trk').dataset.id);
+  t[k]=Math.min(1430,Math.max(1,+e.target.value||1));if(t.endAng<t.startAng)t.endAng=t.startAng;t.anchors={};await saveT(t);sortT();drawTracks();if(cur===t)useTrack(t,false)});
+$('#tracks').addEventListener('click',async e=>{const a=e.target.dataset.a;if(!a)return;const t=tracks.find(x=>x.id===e.target.closest('.trk').dataset.id);
+  if(a==='play'){$('#lib').close();useTrack(t,true)}
+  if(a==='analyse'){e.target.textContent='Listening…';const ok=await analyze(t);await saveT(t);toast(ok?'Pauses found — the highlight now follows the voice':'This recording could not be analysed here');if(cur===t){rebuild();update(true)}drawTracks()}
+  if(a==='clear'){t.anchors={};await saveT(t);if(cur===t){rebuild();update(true)}drawTracks()}
+  if(a==='copy'){try{await navigator.clipboard.writeText(JSON.stringify({sehajPathTiming:1,startAng:t.startAng,endAng:t.endAng,anchors:t.anchors,speech:t.speech}));toast('Timing copied')}catch(err){toast('Copy was blocked')}}
+  if(a==='paste'){const box=document.createElement('textarea');box.placeholder='Paste timing here';box.style.cssText='width:100%;min-height:80px;font-size:16px';e.target.closest('.trk').append(box);box.focus();
+    box.oninput=async()=>{try{const o=JSON.parse(box.value);if(!o.sehajPathTiming)throw 0;t.anchors=o.anchors||{};if(o.speech)t.speech=o.speech;await saveT(t);if(cur===t){rebuild();update(true)}toast('Timing loaded');drawTracks()}catch(err){}}}
+  if(a==='del'){tracks=tracks.filter(x=>x!==t);await tx('readwrite',s=>s.delete(t.id));if(cur===t)gotoAng(S.ang);drawTracks()}});
+
+function applyS(){
+  document.documentElement.style.setProperty('--gs',S.fs);const b=document.body.classList;
+  b.toggle('lar',S.larivaar);b.toggle('vis',S.vis);b.toggle('hide-tr',!S.str);b.toggle('hide-en',!S.sen);b.toggle('focus',S.layout==='focus');
+  $('#offv').textContent=(+S.off).toFixed(1);$('#reactv').textContent=(+S.react).toFixed(2);au.playbackRate=+S.rate;
+  if(!S.word)document.querySelectorAll('.wnow').forEach(x=>x.classList.remove('wnow'));
+}
+const bind=(id,k,ev='input',get=e=>e.target.type==='checkbox'?e.target.checked:e.target.value)=>{const el=$('#'+id);if(el.type==='checkbox')el.checked=!!S[k];else el.value=S[k];
+  el.addEventListener(ev,e=>{S[k]=get(e);saveS();applyS();if(k==='pace'&&!cur)rebuild();update(true)})};
+bind('fs','fs');bind('layout','layout','change');bind('larivaar','larivaar','change');bind('vis','vis','change');bind('word','word','change');bind('str','str','change');bind('sen','sen','change');bind('off','off');bind('react','react');bind('rate','rate','change');bind('pace','pace','change');
+
+// big screen: fullscreen + auto-hiding controls
+let idleT;const poke=()=>{document.body.classList.remove('idle');clearTimeout(idleT);if(document.body.classList.contains('display'))idleT=setTimeout(()=>document.body.classList.add('idle'),3000)};
+$('#dispbtn').onclick=async()=>{const on=!document.body.classList.contains('display');document.body.classList.toggle('display',on);$('#dispbtn').classList.toggle('on',on);
+  try{if(on)await document.documentElement.requestFullscreen?.();else if(document.fullscreenElement)await document.exitFullscreen()}catch(e){}poke();update(true)};
+['mousemove','touchstart','keydown'].forEach(ev=>addEventListener(ev,poke,{passive:true}));
+
+addEventListener('keydown',e=>{if(e.target.matches('input,select,textarea')||document.querySelector('dialog[open]'))return;
+  const k=e.key;
+  if(k===' '){e.preventDefault();playing?pause():play()}
+  else if(k==='Enter'&&mode==='teach'){e.preventDefault();mark()}
+  else if(k==='ArrowLeft'||k==='ArrowRight'){const d=k==='ArrowLeft'?-5:5;if(cur)au.currentTime+=d;else pacer.t=Math.max(0,pacer.t+d);update(true)}
+  else if((k==='ArrowUp'||k==='ArrowDown')&&T.length){e.preventDefault();const i=Math.min(T.length-1,Math.max(0,curIdx+(k==='ArrowUp'?-1:1)));if(cur)au.currentTime=T[i]-+S.off+0.01;else pacer.t=T[i];update(true)}
+  else if(k==='f'||k==='F')$('#dispbtn').click();
+  else if(k==='z'&&(e.ctrlKey||e.metaKey)&&undo.length&&cur){const [i,v]=undo.pop();if(v==null)delete cur.anchors[i];else cur.anchors[i]=v;rebuild();saveSoon(cur);update(true)}});
+if('mediaSession' in navigator)try{navigator.mediaSession.setActionHandler('play',play);navigator.mediaSession.setActionHandler('pause',pause)}catch(e){}
+
+window.__sp={get T(){return T},get cur(){return cur},get idx(){return curIdx}};
+/* ---------- start ---------- */
+(async()=>{
+  applyS();idb=await idbOpen();tracks=(await tx('readonly',s=>s.getAll()))||[];sortT();
+  try{const cat=await (await fetch('data/sarvan.json')).json();builtin=cat.parts.map(p=>({...p,builtin:true,url:p.url,anchors:LS.get('anc.'+p.id,{})}))}catch(e){}
+  if(builtin.length&&!tracks.some(x=>x.id===S.track)&&!builtin.some(x=>x.id===S.track))S.track=null;
+  try{
+    const t=tracks.find(x=>x.id===S.track)||builtin.find(x=>x.id===S.track)||trackFor(S.ang||1);
+    if(t)await useTrack(t,false);else await gotoAng(S.ang||1);
+    if(!tracks.length&&!builtin.length){const d=document.createElement('div');d.className='empty';d.innerHTML='<h1>ਸਹਿਜ ਪਾਠ</h1><p>Press ▶ to auto-scroll this Ang at a steady reading pace, or open <b>Audio</b> and add MP3 recordings of the path. The highlight will follow the reader’s voice line by line.</p><button id="go">Add a recording</button>';R.prepend(d);d.querySelector('#go').onclick=()=>$('#libbtn').click()}
+  }catch(e){R.innerHTML='<p class="empty">Could not load the Gurbani text. Check the connection and reload.</p>'}
+  requestAnimationFrame(loop);
+  if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+})();
+}
+</script>
+</body>
+</html>
